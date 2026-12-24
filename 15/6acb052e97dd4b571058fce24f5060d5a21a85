@@ -1,0 +1,14 @@
+content/writing/zh/mcp-2026-beyond-tool-calls.md
+  h_18676a549cd52a 44,154,165,170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "156acb052e97dd4b571058fce24f5060d5a21a85",
+  "prompts": {},
+  "humans": {
+    "h_18676a549cd52a": {
+      "author": "samanhappy <samanhappy@gmail.com>"
+    }
+  }
+}

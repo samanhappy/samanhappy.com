@@ -1,0 +1,18 @@
+src/app/[locale]/projects/[slug]/page.tsx
+  h_18676a549cd52a 52-57
+src/app/[locale]/writing/[slug]/page.tsx
+  h_18676a549cd52a 66-71,95-113
+src/app/globals.css
+  h_18676a549cd52a 568-575,583-588,591-592,596-599,604-613,618-624,627,972-978
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8904114fe4b6816b226d2ef96151bca038e8ecf3",
+  "prompts": {},
+  "humans": {
+    "h_18676a549cd52a": {
+      "author": "samanhappy <samanhappy@gmail.com>"
+    }
+  }
+}

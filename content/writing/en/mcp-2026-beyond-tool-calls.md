@@ -11,6 +11,8 @@ tags:
 draft: false
 ---
 
+![From individual tool calls to a connected network of agent capabilities](/images/mcp-2026-beyond-tool-calls-cover.webp)
+
 If you still think of MCP (Model Context Protocol) primarily as a way for AI to call GitHub, query a database, or invoke an external API, now is a good time to take another look.
 
 The debate around CLIs, skills, and MCP has been ongoing throughout 2026. CLIs are simple and tap directly into a mature terminal ecosystem. Skills are well suited to capturing and reusing a team's workflows and best practices. And early MCP did introduce real engineering friction, particularly when loading large tool catalogs and managing stateful sessions.

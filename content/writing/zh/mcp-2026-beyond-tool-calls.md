@@ -11,6 +11,8 @@ tags:
 draft: false
 ---
 
+![从工具调用走向互联的 Agent 协作网络](/images/mcp-2026-beyond-tool-calls-cover.webp)
+
 如果你对 MCP（Model Context Protocol，模型上下文协议）的印象，还停留在“让 AI 调用 GitHub、数据库或其他外部 API”，那么现在值得重新认识一下它。
 
 2026 年，关于 CLI、Skills 和 MCP 的讨论一直没有停过。CLI 足够简单，能直接复用成熟的终端生态；Skills 适合沉淀和复用团队的工作流程与最佳实践；而早期 MCP 在大规模工具加载、有状态会话管理等方面，也确实存在不少工程摩擦。

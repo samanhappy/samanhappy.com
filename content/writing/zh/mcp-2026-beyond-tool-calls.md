@@ -41,7 +41,7 @@ draft: false
 
 这使 MCP 更容易融入成熟的 HTTP 基础设施：水平扩容、普通轮询负载均衡、容器弹性伸缩和 Serverless 部署都可以更自然地实现。
 
-这次升级还引入了标准 HTTP 路由头（如 `Mcp-Method`、`Mcp-Name`）、响应缓存提示，以及面向协议内变更（如工具列表更新）的通知订阅机制。路由头让 API Gateway 和 WAF 可以直接根据请求头进行路由、限流与权限策略匹配，无需为此解析 JSON-RPC 请求体；不过，服务端仍须校验请求头与请求体的一致性，并执行必要的授权检查。响应缓存提示则能缓解 `tools/list` 等元数据被反复拉取的开销（不过，开篇提到的“大规模工具下的精准发现与召回”，仍然需要由 Agent Runtime 或 MCP Gateway 解决，协议本身没有替你消除它）。
+这次升级还引入了标准 HTTP 路由头（如 `Mcp-Method`、`Mcp-Name`）、响应缓存提示，以及面向协议内变更（如工具列表更新）的通知订阅机制。路由头让 API Gateway 和 WAF 可以直接根据请求头进行路由、限流与权限策略匹配，无需为此解析 JSON-RPC 请求体；不过，服务端仍须校验请求头与请求体的一致性，并执行必要的授权检查。响应缓存提示则能缓解 `tools/list` 等元数据被反复拉取的开销（需要说明的是，开篇提到的“大规模工具下的精准发现与召回”，仍然需要由 Agent Runtime 或 MCP Gateway 解决，协议本身没有替你消除它）。
 
 需要注意的是，**协议无状态不等于业务无状态**。比如 Agent 创建了一个云端开发环境，服务端仍然可以返回 `workspace_id`，由后续调用显式携带——状态只是从隐式的传输会话里剥离了出来，身份校验、持久化与幂等控制依然是生产系统的必修课。详细的兼容性变化见[官方新版变更说明](https://modelcontextprotocol.io/specification/2026-07-28/changelog)（部分旧协议能力已被移除或弃用，升级前需评估兼容成本）。
 
@@ -151,7 +151,7 @@ Events 支持三类投递方式：Poll（主动获取）、Push（长连接推�
 
 GitHub 上出现新的 Pull Request，通过 Events 唤醒 Agent。Agent 按需加载团队的 Code Review Skill，通过 Tools 获取代码差异，然后触发一项耗时测试，由 Tasks 在后台管理。测试完成后，Agent 可以通过 MCP Apps 展示检查报告；如果后续涉及合并 PR 或触发预发环境部署等高风险动作，再通过 Elicitation 请求人工确认。贯穿全程的企业授权与 Host 策略，决定了它每一步是否有权执行。
 
-拉远一步看，早期 MCP 的主要使用场景是让 AI 发现并调用外部工具，虽然协议已经具备通知、人机交互等机制，但这些能力还在不断演进。2026 年的 MCP 正在把人类使用 SaaS 时习以为常的五种协作方式——**异步任务、人工确认与敏感交互、事件订阅、操作手册、交互界面**——逐步统一为面向 Agent 的开放协议契约。Agent 框架仍然决定何时推理、如何编排工作，业务服务端继续维护业务规则与状态，而它们之间的交互不再需要为每个系统各自造轮子。
+拉远一步看，早期 MCP 的主要落地场景仍集中在工具发现与调用，通知、人机交互等能力尚在持续演进；2026 年的 MCP 则正在把人类使用 SaaS 时习以为常的五种协作方式——**异步任务、人工确认与敏感交互、事件订阅、操作手册、交互界面**——逐步统一为面向 Agent 的开放协议契约。Agent 框架仍然决定何时推理、如何编排工作，业务服务端继续维护业务规则与状态，而它们之间的交互不再需要为每个系统各自造轮子。
 
 ## 九、我们离这个愿景还有多远？
 
@@ -162,12 +162,12 @@ GitHub 上出现新的 Pull Request，通过 Events 唤醒 Agent。Agent 按需�
 | MCP Apps | Stable | 嵌入式交互界面；已有稳定契约，适合在支持该扩展的 Host 中为高频交互场景落地 |
 | OAuth Client Credentials | Stable | 机器间无交互授权；适合后台无人值守 Agent，在相关实现与安全策略验证后可纳入生产架构 |
 | Enterprise-Managed Authorization | Stable | 接入企业 IdP 集中管控；企业内部落地 MCP 时的优先治理能力 |
-| Tasks | Beta | 长耗时任务统一契约；适合在自有 Client/Server 之间试点，需关注版本演进及潜在的破坏性变更 |
+| Tasks | Beta | 长耗时任务统一契约；适合在自有 Client/Server 之间试点，暂需留意后续版本演进 |
 | Events | Beta | 上游事件订阅与唤醒；适合探索事件驱动 Agent，生产使用需自建去重与兜底策略 |
 | Skills over MCP | Beta | 远端工作方法分发；适合平台团队试点统一规范，当前仍建议与本地 Skills 配合 |
 | Server Cards | Beta | 连接前服务元数据发现；适合有目录/网关治理需求的团队提前跟进 |
 
-来源：[官方扩展目录](https://modelcontextprotocol.io/extensions/overview)。扩展对应的 SEP 即使已经 Final，也不代表该扩展已 Stable，更不意味着所有客户端都支持它。扩展是可选能力，需要客户端和服务端具备相应支持，并遵循具体扩展的能力声明与版本兼容规则。当前实现情况可参考[客户端扩展支持矩阵](https://modelcontextprotocol.io/extensions/client-matrix)。
+来源：[官方扩展目录](https://modelcontextprotocol.io/extensions/overview)。扩展对应的 SEP 即使已经 Final，也不代表该扩展已 Stable，更不意味着所有客户端都支持它；处于 Beta 阶段的扩展仍可能发生破坏性变更。扩展是可选能力，需要客户端和服务端具备相应支持，并遵循具体扩展的能力声明与版本兼容规则。当前实现情况可参考[客户端扩展支持矩阵](https://modelcontextprotocol.io/extensions/client-matrix)。
 
 即便协议变得更加丰富，依旧有一些工程难题没有自然消失：大规模工具的精准发现和召回、跨系统业务状态的一致性、事件驱动下的可靠执行，以及远程 Skill/事件内容的安全边界。这些仍需要 Agent Runtime、MCP Gateway 和业务服务各自承担责任。
 

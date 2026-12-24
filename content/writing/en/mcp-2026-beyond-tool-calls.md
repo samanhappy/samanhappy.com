@@ -15,11 +15,11 @@ If you still think of MCP (Model Context Protocol) primarily as a way for AI to 
 
 The debate around CLIs, skills, and MCP has been ongoing throughout 2026. CLIs are simple and tap directly into a mature terminal ecosystem. Skills are well suited to capturing and reusing a team's workflows and best practices. And early MCP did introduce real engineering friction, particularly when loading large tool catalogs and managing stateful sessions.
 
-But as agents evolve from short-lived chat assistants into systems that can work for extended periods and handle complex tasks across services, the questions themselves change. How does an agent wait for a job that takes more than ten minutes? How can it request human approval for a high-risk action? How can sensitive credentials be kept out of the model context? How can it react to changes in the outside world when nobody is sending it a message? And how can organizations standardize identity, authorization, discovery, and user interaction?
+But as agents evolve from short-lived chat assistants into systems that can work for extended periods and handle complex tasks across services, the questions themselves change. How does an agent wait for a job that takes more than ten minutes? How can it request human approval for a high-risk action? How can it keep sensitive credentials out of the model context? How can it react to changes in the outside world when nobody is sending it a message? And how can organizations standardize identity, authorization, discovery, and user interaction?
 
 These questions go well beyond individual tool calls.
 
-I recently read @yan5xu's article [“From CLI Back to MCP: How Should We Design Tools for Agents Today?”](https://x.com/yan5xu/status/2134976432480944478), which gave me a lot to think about regarding agent tool design. I'd like to approach the subject from the protocol itself: what answers is MCP in 2026 beginning to offer, and which of the old problems remain unsolved?
+I recently read @yan5xu's article [“From CLI Back to MCP: How Should We Design Tools for Agents Today?”](https://x.com/yan5xu/status/2134976432480944478) (in Chinese), which gave me a lot to think about regarding agent tool design. I'd like to approach the subject from the protocol itself: what answers is MCP in 2026 beginning to offer, and which of the old problems remain unsolved?
 
 On July 28, 2026, MCP [released a major new specification](https://blog.modelcontextprotocol.io/posts/2026-07-28/). Its official extension ecosystem has also been maturing. Taken together, these changes address four areas: **building a foundation for production deployment (the stateless core), extending it to long-running work and human collaboration (Tasks, MRTR, Events), delivering workflows and interactive interfaces (Skills, Apps), and filling in enterprise discovery and governance.**
 
@@ -193,4 +193,4 @@ From this perspective, the most meaningful change in MCP in 2026 isn't the numbe
 
 When designing systems for agents, perhaps we should stop asking only, “Which APIs should we expose?” and start asking, “How will an agent discover capabilities, complete tasks, receive feedback, and collaborate with people when necessary?”
 
-That may be a far more interesting question than whether CLI or MCP will replace the other.
+That may be a far more interesting question than whether CLI will replace MCP, or vice versa.

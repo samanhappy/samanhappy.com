@@ -158,5 +158,73 @@
   "/images/mattpocock-21k-lines-ai-workflow-4005.webp": {
     "width": 1280,
     "height": 720
+  },
+  "/images/mcp-2026-beyond-tool-calls-01-overview.zh.webp": {
+    "width": 1440,
+    "height": 530
+  },
+  "/images/mcp-2026-beyond-tool-calls-02-stateless.zh.webp": {
+    "width": 1440,
+    "height": 455
+  },
+  "/images/mcp-2026-beyond-tool-calls-03-tasks.zh.webp": {
+    "width": 1440,
+    "height": 405
+  },
+  "/images/mcp-2026-beyond-tool-calls-04-mrtr.zh.webp": {
+    "width": 1440,
+    "height": 532
+  },
+  "/images/mcp-2026-beyond-tool-calls-05-events.zh.webp": {
+    "width": 1440,
+    "height": 453
+  },
+  "/images/mcp-2026-beyond-tool-calls-06-skills.zh.webp": {
+    "width": 1440,
+    "height": 420
+  },
+  "/images/mcp-2026-beyond-tool-calls-07-apps.zh.webp": {
+    "width": 1440,
+    "height": 520
+  },
+  "/images/mcp-2026-beyond-tool-calls-08-workflow.zh.webp": {
+    "width": 1440,
+    "height": 475
+  },
+  "/images/mcp-2026-beyond-tool-calls-01-overview.en.webp": {
+    "width": 1440,
+    "height": 530
+  },
+  "/images/mcp-2026-beyond-tool-calls-02-stateless.en.webp": {
+    "width": 1440,
+    "height": 455
+  },
+  "/images/mcp-2026-beyond-tool-calls-03-tasks.en.webp": {
+    "width": 1440,
+    "height": 405
+  },
+  "/images/mcp-2026-beyond-tool-calls-04-mrtr.en.webp": {
+    "width": 1440,
+    "height": 532
+  },
+  "/images/mcp-2026-beyond-tool-calls-05-events.en.webp": {
+    "width": 1440,
+    "height": 453
+  },
+  "/images/mcp-2026-beyond-tool-calls-06-skills.en.webp": {
+    "width": 1440,
+    "height": 420
+  },
+  "/images/mcp-2026-beyond-tool-calls-07-apps.en.webp": {
+    "width": 1440,
+    "height": 520
+  },
+  "/images/mcp-2026-beyond-tool-calls-08-workflow.en.webp": {
+    "width": 1440,
+    "height": 475
+  },
+  "/images/mcp-2026-beyond-tool-calls-cover.webp": {
+    "width": 1921,
+    "height": 819
   }
 }

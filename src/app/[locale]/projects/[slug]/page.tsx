@@ -49,9 +49,12 @@ export default async function Project({ params }: Props) {
   if (!p) notFound();
   return (
     <article className="article-shell">
-      <Link className="back-link" href={localizedPath(locale, "/projects")}>
-        ← {t.allProjects}
-      </Link>
+      <div className="article-topbar">
+        <Link className="back-link" href={localizedPath(locale, "/projects")}>
+          ← {t.allProjects}
+        </Link>
+        <span className="badge">{p.status}</span>
+      </div>
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -84,7 +87,6 @@ export default async function Project({ params }: Props) {
         <ProjectIcon slug={p.slug} />
         <h1>{p.title}</h1>
         <p>{p.tagline}</p>
-        <span className="badge">{p.status}</span>
         <ProjectLinks project={p} />
       </header>
       <Markdown source={p.body} format={p.format} locale={locale} />

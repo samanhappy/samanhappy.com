@@ -63,9 +63,12 @@ export default async function Post({ params }: Props) {
   if (!p) notFound();
   return (
     <article className="article-shell">
-      <Link className="back-link" href={localizedPath(locale, "/writing")}>
-        ← {t.allWriting}
-      </Link>
+      <div className="article-topbar">
+        <Link className="back-link" href={localizedPath(locale, "/writing")}>
+          ← {t.allWriting}
+        </Link>
+        <span className="badge">{categoryLabel(p.category, locale)}</span>
+      </div>
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -87,27 +90,28 @@ export default async function Post({ params }: Props) {
         }}
       />
       <header className="article-header">
-        <span className="badge">{categoryLabel(p.category, locale)}</span>
         <h1>{p.title}</h1>
         <p>{p.description}</p>
-        <div className="post-meta">
-          <span>
-            {p.author || t.name}
-            {p.translator ? ` · ${t.translatedBy}: ${p.translator}` : ""}
-          </span>
-          <span>·</span>
-          <time dateTime={p.date}>{dateLabel(p.date, locale)}</time>
-          <span>·</span>
-          <span>
-            {p.minutes} {t.readingTime}
-          </span>
+        <div className="article-meta-row">
+          <div className="post-meta">
+            <span>
+              {p.author || t.name}
+              {p.translator ? ` · ${t.translatedBy}: ${p.translator}` : ""}
+            </span>
+            <span>·</span>
+            <time dateTime={p.date}>{dateLabel(p.date, locale)}</time>
+            <span>·</span>
+            <span>
+              {p.minutes} {t.readingTime}
+            </span>
+          </div>
+          <a
+            className="text-link"
+            href={localizedPath(locale, `/writing/${slug}.md`)}
+          >
+            {t.markdown} ↗
+          </a>
         </div>
-        <a
-          className="text-link"
-          href={localizedPath(locale, `/writing/${slug}.md`)}
-        >
-          {t.markdown} ↗
-        </a>
       </header>
       {p.editionNote && (
         <aside className="edition-note">

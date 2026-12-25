@@ -1,0 +1,15 @@
+content/writing/zh/code-mode-beyond-tool-calls.md
+  h_18676a549cd52a 11
+  h_18676a549cd52a 16,18,20,32,40,44,46,63-77,83,85,87,89,91,93,95,97,99,101,103,105,107,109,111,113,115,117,119,121-127,129,131,133,135,137,139,141,143,145,147,153,155,157-161,163,165,167,169,171,175-179,181,191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89e5018d08afba4278fa074efa57b77c85cd48a4",
+  "prompts": {},
+  "humans": {
+    "h_18676a549cd52a": {
+      "author": "samanhappy <samanhappy@gmail.com>"
+    }
+  }
+}

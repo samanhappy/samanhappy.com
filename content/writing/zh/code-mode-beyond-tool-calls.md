@@ -13,11 +13,11 @@ draft: false
 
 ![从逐次工具调用到有边界的程序化编排](/images/code-mode-beyond-tool-calls-cover.webp)
 
-假设你给一个研发 Agent 下达这样一项任务：检查 MCPHub 仓库里所有打开的 Pull Request，找出 CI 失败的那些，再拉取它们的失败原因，整理成一份简明报告。
+假设你给一个研发 Agent 下达这样一项任务：检查 MCPHub 仓库里所有打开的 Pull Request，找出 CI 失败的那些，再拉取异常检查的明细，整理成一份简明报告。
 
-这不算复杂的业务。写成程序，基本就是获取列表、遍历查询状态、筛选出失败项、再拉取检查明细并截取关键报错。然而，把这些操作交给一个只会常规调用工具的 Agent，事情就变得微妙起来：模型先调用 GitHub 工具拿到 PR 列表，读出每个 PR 的 commit SHA，再查询 CI 状态；拿到几十份状态结果后，挑出失败的 PR，再分别拉取具体的检查日志。即便 Host 支持并行调用，整个流程依然要经历多轮推理，几十 KB 甚至上百 KB 的原始 JSON 与日志也会反复涌入模型上下文。
+这不算复杂的业务。写成程序，基本就是获取列表、遍历查询状态、筛选出失败项、再拉取检查明细并截取摘要。然而，把这些操作交给一个只会常规调用工具的 Agent，事情就变得微妙起来：模型先调用 GitHub 工具拿到 PR 列表，读出每个 PR 的 commit SHA，再查询 CI 状态；拿到几十份状态结果后，挑出失败的 PR，再分别拉取具体的检查明细。即便 Host 支持并行调用，整个流程依然要经历多轮推理，几十 KB 甚至上百 KB 的原始 JSON 与检查输出也可能反复涌入模型上下文。
 
-如果只是按固定条件做列表遍历、状态过滤和日志裁剪，模型真的需要亲自搬运每一份中间数据吗？
+如果只是按固定条件做列表遍历、状态过滤和摘要裁剪，模型真的需要亲自搬运每一份中间数据吗？
 
 这个问题并非凭空想象。2026 年 11 月，MCPHub 社区的一位用户在 [Issue #1567](https://github.com/samanhappy/mcphub/issues/1567) 中就用这个场景提出了 Code Mode 的需求。当时 MCPHub 已经能通过 Smart Routing 按需发现工具，但工具被找到之后，如何高效地完成多步骤工作，还是另一个问题。
 
@@ -29,60 +29,66 @@ MCP 的普及让 Agent 能用到越来越多的外部能力，同时带来了两
 
 一类来自工具定义。假如 Host 把所有工具的名称、描述和 JSON Schema 都交给模型，一个拥有成百上千个工具的服务集群，可能在任务真正开始之前，就占据了大量上下文。工具搜索、按需加载 Schema 等 Progressive Disclosure 机制，主要解决的是这个问题。
 
-另一类成本发生在工具执行期间。即便模型只知道两三个相关工具，传统的调用方式仍要求它接收全部中间结果，再生成下一次工具调用的参数。这里可能包含大量日志、冗余字段，甚至只是作为下一个请求参数的 ID 或分页游标。这些数据需要被处理，却不一定需要被模型理解。
+另一类成本发生在工具执行期间。即便模型只知道两三个相关工具，常规逐跳调用在没有额外结果处理机制时，仍可能要求模型接收全部中间结果，再生成下一次工具调用的参数。这里可能包含大量日志、冗余字段，甚至只是作为下一个请求参数的 ID 或分页游标。这些数据需要被处理，却不一定需要被模型理解。
 
 ![图 1：逐次工具调用与 Code Mode 的执行路径对比](/images/code-mode-beyond-tool-calls-01-execution.zh.webp)
 
-*图 1：概念示意。上方由模型在调用之间搬运中间结果；下方由运行环境执行已知的数据依赖和循环，只把需要的结果交给模型。*
+*图 1：概念示意。上方由模型在各轮调用之间处理结果；下方由运行环境遍历、按状态分支，只对失败项获取检查明细，再汇总必要结果。*
 
 Code Mode 针对第二类成本引入了一种不同的交互方式：模型编写一段可执行程序，由运行环境调用工具、维护变量、处理循环和分支，最后把必要的结果返回给模型。它也可以和按需发现工具配合，进一步缓解第一类成本。
 
-传统 Function Calling 并非不能并行调用工具。对于相互独立、事先已知的操作，Host 完全可以一次发起多个调用——例如拿到 30 个 PR 后，模型可以在下一轮并行发出 30 次状态查询，而不必真的逐个往返 30 轮。真正的分水岭在于**多跳数据依赖、动态分页与条件过滤**：先查列表，再查状态，只对失败项继续拉取日志并从中截取关键报错，程序本身就能一次性表达整条控制流，而不必在每一跳之间把成堆中间数据送回模型再做机械路由。
+传统 Function Calling 并非不能并行调用工具。对于相互独立、事先已知的操作，Host 完全可以一次发起多个调用——例如拿到 30 个 PR 后，模型可以在下一轮并行发出 30 次状态查询，而不必真的逐个往返 30 轮。真正的分水岭在于**多跳数据依赖、动态分页与条件过滤**：先查列表，再查状态，只对失败项继续获取检查明细并截取摘要，程序本身就能一次性表达整条控制流，而不必在每一跳之间把成堆中间数据送回模型再做机械路由。
 
 这也不是说模型应该完全脱离执行过程。遇到未知的数据结构、异常结果或语义不明确的情况，模型仍可能需要重新理解问题、修改程序，再发起下一轮执行。
 
 ## 二、代码是执行计划，模型负责决定计划
 
-以上面的 PR 排查场景为例。假设工具名称、参数及返回结构已经确认，模型可以生成类似下面的一段程序（示意代码，真实参数与字段随 GitHub MCP Server 实现而变化）：
+以上面的 PR 排查场景为例。GitHub 的 Commit Status 与 Check Runs 是两套机制，仅查询 Commit Status 可能漏掉 GitHub Actions 的失败。这里假设上游提供三个工具：列出 PR、通过 GitHub GraphQL 的 [`statusCheckRollup`](https://docs.github.com/en/graphql/reference/commits#statuscheckrollup) 获取聚合状态，以及读取其中的 `contexts` 并统一呈现 Check Run 与 Status Context 的名称、状态、摘要和链接。模型可以生成类似下面的程序（工具名与返回结构为示意约定，省略分页与重试，实际调用须依据上游 Schema）：
 
 ```javascript
+const repo = { owner: "samanhappy", repo: "mcphub" };
 const prs = await tools.call("github-list_pull_requests", {
-  owner: "samanhappy",
-  repo: "mcphub",
+  ...repo,
   state: "open",
 });
 
 const failed = [];
+const unconfirmed = [];
 
 for (const pr of prs) {
-  const status = await tools.call("github-get_commit_status", {
-    owner: "samanhappy",
-    repo: "mcphub",
-    ref: pr.head.sha,
-  });
-  if (status.state !== "failure") continue;
+  const args = { ...repo, ref: pr.head.sha };
+  const rollup = await tools.call("github-get_status_check_rollup", args);
+  const state = rollup?.state ?? "UNKNOWN";
 
-  const checks = await tools.call("github-list_check_runs", {
-    owner: "samanhappy",
-    repo: "mcphub",
-    ref: pr.head.sha,
-  });
-  const reasons = (checks.check_runs || [])
-    .filter((run) => run.conclusion === "failure")
-    .map((run) => ({
-      name: run.name,
-      summary: (run.output?.summary || "").slice(0, 200),
+  if (!["FAILURE", "ERROR"].includes(state)) {
+    if (state !== "SUCCESS") {
+      unconfirmed.push({ number: pr.number, state });
+    }
+    continue;
+  }
+
+  const contexts = await tools.call("github-list_check_contexts", args);
+  const reasons = contexts
+    .filter((check) =>
+      ["FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE",
+       "CANCELLED", "ACTION_REQUIRED", "STALE"].includes(check.state)
+    )
+    .map((check) => ({
+      name: check.name,
+      state: check.state,
+      summary: (check.summary || "").slice(0, 200),
+      url: check.url,
     }));
 
   failed.push({ number: pr.number, title: pr.title, reasons });
 }
 
-return failed;
+return { failed, unconfirmed };
 ```
 
-模型要决定查询哪个仓库、选择哪些工具、哪些结论代表失败，以及最终如何向人呈现报告。至于从第 1 个 PR 遍历到第 30 个、跳过通过项、只对失败项继续拉取检查明细并把摘要截断到 200 字以内，交给代码执行远比让模型反复搬运上下文更自然。
+模型要决定查询哪个仓库、选择哪些工具、哪些结论代表失败，以及最终如何向人呈现报告。至于从第 1 个 PR 遍历到第 30 个、跳过通过项、保留尚未确认的状态、只对失败项继续获取异常检查明细并截取摘要，交给代码执行远比让模型反复搬运上下文更自然。这里返回的是检查摘要和链接，而不是完整执行日志；如果要进一步定位根因，还可以按需查询失败 Job 的日志。
 
-注意，Code Mode 不会神奇地消除 GitHub API 请求，也不保证上游延迟自动降低。如果 30 个 PR 里有 5 个失败，忽略分页、发现和重试，上游同样要执行 1 + 30 + 5 次工具调用；如果模型写成串行循环，单看网络耗时甚至可能慢于并行调用。它真正压缩的是**模型与执行环境之间的推理往返次数和中间数据流量**——那 25 个正常 PR 的详情以及失败检查里的大段冗余字段，根本不需要进入模型上下文。
+注意，Code Mode 不会神奇地消除 GitHub API 请求，也不保证上游延迟自动降低。如果 30 个 PR 里有 5 个失败，按示例的工具粒度，忽略分页、发现和重试，两种方式同样要执行 1 + 30 + 5 次工具调用（底层 HTTP 请求数取决于上游实现）；如果模型写成串行循环，单看网络耗时甚至可能慢于并行调用。它真正压缩的是**模型与执行环境之间的推理往返次数和中间数据流量**——无需把通过项的详细记录、完整检查上下文与冗余字段逐一送入模型上下文。
 
 把程序写成确定性的逻辑，也并不意味着它没有新的失败模式。现实中不少上游 MCP 工具并没有声明完整的 `outputSchema`，模型写第一段脚本时往往不知道返回体究竟是 `pr.head.sha` 还是 `pr.head_sha`，有时不得不先跑一轮探针脚本查看样本结构，从而部分抵消单轮执行的收益。此外，写代码还会引入漏写 `return`、打爆日志或对简单查询过度编排等常见摩擦，对弱模型的异步编码与边界处理能力也是更高的考验。Code Mode 的价值是让确定的控制逻辑由代码表达，而不是把所有问题都宣称为确定性问题。
 
@@ -90,7 +96,7 @@ return failed;
 
 这种把“推理”与“执行”拆开的思路，其实比 MCP 要早。
 
-2022 年 11 月发表的 [PAL: Program-aided Language Models](https://arxiv.org/abs/2211.10435) 已经展示过类似的分工：语言模型负责将自然语言问题转化为程序，程序解释器负责实际计算。它研究的是数学、符号与算法推理，而非 MCP 工具调用，不能直接说它发明了 Code Mode，但两者体现了相通的工程思想。
+2022 年 11 月公开的预印本 [PAL: Program-aided Language Models](https://arxiv.org/abs/2211.10435) 已经展示过类似的分工：语言模型负责将自然语言问题转化为程序，程序解释器负责实际计算。它研究的是数学、符号与算法推理，而非 MCP 工具调用，不能直接说它发明了 Code Mode，但两者体现了相通的工程思想。
 
 后来，代码执行环境与 Agent 工具生态逐渐成熟，这种分工有了更直接的应用场景。
 
@@ -110,23 +116,23 @@ Cloudflare 随后把这一思路推广到 [企业 MCP Server Portals](https://bl
 
 ## 四、在网关里实现 Code Mode：MCPHub 的架构取舍
 
-我在[介绍 MCPHub Smart Routing 的文章](/writing/smart-routing)里讨论过如何用向量语义搜索收敛大规模工具集合（通过 `search_tools`、`describe_tool` 与 `call_tool` 按需发现和调用）。Code Mode 没有推翻这套机制：2026 年 11 月 26 日，[PR #1572](https://github.com/samanhappy/mcphub/pull/1572) 将它作为 Smart Routing 的可选能力接入（默认关闭），启用后只增加两个普通 MCP 工具入口——`execute_code({ code })` 和进一步限制只读工具的 `execute_code_read({ code })`。支持普通 MCP 调用的 Host 无需适配新协议即可使用，MCPHub 也会在初始化指令中提示适用场景。
+我在[介绍 MCPHub Smart Routing 的文章](/writing/smart-routing)里讨论过如何用向量语义搜索收敛大规模工具集合（通过 `search_tools`、`describe_tool` 与 `call_tool` 按需发现和调用）。Code Mode 没有推翻这套机制：2026 年 11 月 26 日，[PR #1572](https://github.com/samanhappy/mcphub/pull/1572) 将它作为 Smart Routing 的可选能力接入（默认关闭）。在 `$smart` 与 `$smart/<group>` 路由启用后，新增 `execute_code({ code })`，以及默认开启、可单独关闭的 `execute_code_read({ code })`。它们都是普通 MCP 工具，Host 无需适配新协议即可调用，实际效果仍取决于模型对工具的理解和使用能力。MCPHub 也会在初始化指令中提示适用场景。
 
 ![图 3：MCPHub Code Mode 的运行与授权边界](/images/code-mode-beyond-tool-calls-03-architecture.zh.webp)
 
 *图 3：根据 MCPHub 源码绘制的简化架构，展示 Host、网关控制流、沙箱编排与上游服务之间的边界；沙箱不能绕过网关直接访问上游服务。*
 
-在沙箱接口设计上，MCPHub 没有像 Cloudflare 那样为每个上游工具动态生成可 import 的强类型 TypeScript SDK，而是提供了一组轻量的通用动态桥接 API：
+在沙箱接口设计上，Cloudflare 早期的 Agents SDK 将 MCP 工具描述转换为 TypeScript API，让模型看到具名函数与类型定义；MCPHub 则提供一组轻量的通用动态桥接 API：
 
 | 沙箱 API | 职责 |
 | --- | --- |
-| `tools.search(query, options?)` | 在调用者范围内发现工具 |
-| `tools.describe(name)` | 按需获取 Schema、注解与 TypeScript 调用签名 |
+| `tools.search(query, options?)` | 在调用者范围内发现工具，可按标签和服务器过滤 |
+| `tools.describe(name)` | 按需获取 Schema、TypeScript 调用签名及可用注解 |
 | `tools.call(name, args, options?)` | 走原有 Smart Routing 调用链路执行工具 |
 | `tools.budget()` / `tools.checkpoint(value)` | 读取剩余预算，保存最近一次可序列化的部分结果 |
 | `console.log(...)` | 捕获受限大小的运行日志 |
 
-这是一个务实的权衡：网关面对的是跨几十个上游服务器、上千个异构工具且按权限动态变化的目录，实时编译挂载强类型 stub 既增加开销，也难以衔接按需发现。代价是失去了编译期静态检查，模型更容易拼错字段，因此后续通过 `tools.describe()` 按需返回 Schema 与 TypeScript 签名来弥补。
+这两种接口有不同的取舍。具名函数与类型定义让模型更容易理解调用形式；通用桥接则便于在跨服务器、动态变化且受调用者权限约束的工具目录中按需发现与调用，不必预先暴露完整接口。代价是调用名称和参数由脚本在运行时传入，更依赖准确的工具描述，因此 MCPHub 又通过 `tools.describe()` 按需返回 Schema 与 TypeScript 签名。类型描述有助于生成正确的程序，并不自动等于编译期类型校验。
 
 执行引擎采用编译为 WebAssembly 的 QuickJS-NG，运行在 Node.js 的独立 `worker_threads` 中：脚本无法直接接触 `process`、文件系统或网络，所有工具调用都经由消息桥接回到宿主上下文执行。Smart Routing 负责找到工具，Code Mode 负责把工具编排成短小的程序。截至 2026 年 12 月 25 日，核心实现位于 [`codeModeService.ts`](https://github.com/samanhappy/mcphub/blob/85ff3d3a7956f9da32d76baab3d8fec7eb58add6/src/services/codeMode/codeModeService.ts)、[`quickjsWorkerRunner.ts`](https://github.com/samanhappy/mcphub/blob/85ff3d3a7956f9da32d76baab3d8fec7eb58add6/src/services/codeMode/quickjsWorkerRunner.ts) 与 [`mcpTools.ts`](https://github.com/samanhappy/mcphub/blob/85ff3d3a7956f9da32d76baab3d8fec7eb58add6/src/services/mcpTools.ts)。
 
@@ -134,9 +140,9 @@ Cloudflare 随后把这一思路推广到 [企业 MCP Server Portals](https://bl
 
 如果模型写出来的程序能够任意访问网络、读取环境变量或绕过网关策略，Code Mode 反而会成为新的安全缺口。MCPHub 守住的一条底线是：**代码可以组合多次工具调用，但不能凭借代码获得额外权限。**
 
-每一次 `tools.call()` 与 `tools.describe()` 都会回到宿主的 Smart Routing 链路，沿用原有的 caller context、分组可见性、Tool Policies、隐藏参数、Tool Call Guard 与活动日志；内部辅助工具与递归元工具调用则会被直接拒绝。上游凭据始终托管在宿主连接中，不会暴露给脚本，但工具输出与日志依然需要治理。
+每一次 `tools.call()` 与 `tools.describe()` 都会回到宿主的 Smart Routing 链路，沿用原有的 caller context、分组可见性、Tool Policies、隐藏参数及活动日志等机制。启用可选的 Tool Call Guard 时，实际子调用参数仍会接受检查；内置文件暂存工具与递归元工具调用则会被拒绝。上游连接凭据由宿主管理，无需注入脚本，但工具输出与日志仍可能携带敏感数据，需要单独治理。
 
-从攻防的另一面看，Code Mode 也会改变**间接提示词注入（Prompt Injection）**的暴露面：把几十 KB 不可信的外部文本留在沙箱里做结构化过滤、只把有限摘要交回模型，客观上收窄了注入通道；但若允许写操作的脚本把不可信输出直接拼进下游写接口参数，也可能在单次执行里批量放大误操作。
+从攻防的另一面看，Code Mode 也会改变**间接提示词注入（Prompt Injection）**的暴露面：把几十 KB 不可信的外部文本留在沙箱里做结构化过滤、只把有限摘要交回模型，有机会减少不可信文本直接进入模型上下文的暴露面，但摘要本身仍可能包含恶意指令；但若允许写操作的脚本把不可信输出直接拼进下游写接口参数，也可能在单次执行里批量放大误操作。
 
 另外有两处边界必须保持清醒：一是 `execute_code_read` 依赖上游声明的 `readOnlyHint: true` 且无 `destructiveHint: true`（解析失败时默认拒绝），但工具注解由上游自行声明，不能替代真正的 Tool Policies 与上游权限隔离；二是 QuickJS / WebAssembly 与工作线程仍位于网关进程内，并非独立虚拟机，强多租户或不可信插件场景仍需评估进程级乃至更强隔离。
 
@@ -158,7 +164,7 @@ MCPHub 后续的一组 PR 正是围绕这三类问题落地的：
 | 容错与进度留存 | 单次失败中断循环、worker 终止后已得结果丢失 → 支持 `throwOnError: false` 返回结构化错误（[#1865](https://github.com/samanhappy/mcphub/pull/1865)），提供 `tools.checkpoint()` 携带最近部分结果（[#1863](https://github.com/samanhappy/mcphub/pull/1863)） |
 | 运行时自省 | 开启渐进披露后脚本内缺少查 Schema 的入口 → 新增 `tools.describe()`（[#1867](https://github.com/samanhappy/mcphub/pull/1867)） |
 
-后续用户在 [v1.3.15 的复测](https://github.com/samanhappy/mcphub/issues/1567#issuecomment-7826828267) 中验证了单次超时捕获后继续执行的机制。回到最初的 PR 排查循环，脚本现在可以在迭代前查预算、用 `throwOnError: false` 记下失败项并用 `checkpoint` 保底，不必因第 29 次异常丢掉前 28 次的工作。但仍要分清边界：**超时不等于取消上游请求，checkpoint 也不会回滚已发生的写操作副作用**，重试与去重依旧取决于业务接口。
+后续用户在 [v1.3.15 的复测](https://github.com/samanhappy/mcphub/issues/1567#issuecomment-7826828267) 中通过强制设置 1 ms 的单次调用 deadline，验证了捕获超时后继续执行的机制，但并未复现最初真正挂起的上游。回到最初的 PR 排查循环，脚本现在可以在迭代前查预算、用 `throwOnError: false` 记下调用失败项并通过 `checkpoint` 保留最近的部分结果，不必因第 29 次异常丢掉前 28 次的工作。但仍要分清边界：**超时不等于取消上游请求，checkpoint 也不会回滚已发生的写操作副作用**，重试与去重依旧取决于业务接口。
 
 在网关里运行代码还必须面对协议与资源约束（具体内存、调用次数、字节上限等默认值见[配置定义](https://github.com/samanhappy/mcphub/blob/85ff3d3a7956f9da32d76baab3d8fec7eb58add6/src/services/codeMode/types.ts)与 [Code Mode 文档](https://docs.mcphub.app/features/code-mode)）。两个限制尤为关键：一是默认总运行时间卡在 55 秒，以避开 MCP TypeScript SDK 常见的 60 秒默认请求超时（当前运行期间不发送进度通知）；二是脚本内不支持上游 Elicitation（交互式追问，会返回 `elicitation_unsupported`）。它本质上是一次受限短运行，而不是持久化任务调度器。
 
@@ -166,14 +172,14 @@ MCPHub 后续的一组 PR 正是围绕这三类问题落地的：
 
 跳出 MCPHub，回到整个 Agent 工程生态，一个绕不开的问题是：**如果 Agent 已经有本地或容器里的 Bash / Python 沙箱，直接写脚本调 `gh` CLI 或 `curl` 不行吗？为什么还要 MCP Code Mode？**
 
-答案取决于运行环境与治理边界。个人研发环境或单机 Coding Agent 里，本地已有成熟 CLI、文件系统和丰富语言生态，直接用终端往往最简单、表达力也最强。MCP Code Mode 的不可替代之处在于另一类场景：Agent 需要跨多个企业内部或 SaaS 服务协作（它们大多没有现成 CLI），凭据绝不能暴露给执行沙箱，且团队需要统一的权限隔离、策略治理与集中审计；对于浏览器端等无本地容器的轻量 Host，服务端与网关侧 Code Mode 也能让它们零配置获得程序化编排能力。
+答案取决于运行环境与治理边界。个人研发环境或单机 Coding Agent 里，如果已有成熟 CLI、文件系统和丰富语言生态，直接用终端往往更简单、更灵活。服务端或网关侧 Code Mode 的优势在另一类场景更明显：Agent 需要跨多个企业内部或 SaaS 服务协作，部分服务缺少合适的 CLI，团队又希望将上游凭据与脚本隔离，并统一实施权限策略与集中审计。CLI 也可以实现类似治理，但通常需要额外的代理和基础设施。对于浏览器端等没有本地代码环境的轻量 Host，服务端与网关侧 Code Mode 还能降低接入程序化编排的门槛。
 
 把常见的五种执行形态放在一起，各自的取舍就很清晰：
 
 | 方式 | 主要机制 | 适用场景与取舍 |
 | --- | --- | --- |
-| 本地 / 容器 Bash + CLI | 终端沙箱运行脚本调用 CLI / SDK | 本地研发与数据处理表达力最强；需自行管环境与凭据 |
-| Host 侧程序化调用 | 本地代码环境 + MCP 工具代理（如 Anthropic 方案） | 便于结合本地文件与已有 Harness；Host 承担沙箱治理 |
+| 本地 / 容器 Bash + CLI | 终端沙箱运行脚本调用 CLI / SDK | 适合本地研发与数据处理；需管理环境、凭据与访问策略 |
+| Agent 侧程序化调用 | Agent 自有或模型平台托管的执行环境，通过工具代理调用能力（如 Anthropic PTC） | 便于与已有 Harness 集成；沙箱与工具调用治理由 Host 或平台承担 |
 | 服务方侧 Code Mode | 平台为自身 OpenAPI 暴露搜索与执行入口（如 Cloudflare） | 适合单一超大平台精细控制；运行边界由服务方承担 |
 | Gateway 侧 Code Mode | 网关将沙箱接入聚合工具路由（如 MCPHub） | 适合多 Host 复用跨服务发现与治理；网关承担资源与隔离成本 |
 | 常规工具调用 | 直接或按需逐个 / 并行调用工具 | 简单任务、需人工介入或中途推理时最直接 |

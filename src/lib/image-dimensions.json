@@ -226,5 +226,21 @@
   "/images/mcp-2026-beyond-tool-calls-cover.webp": {
     "width": 1921,
     "height": 819
+  },
+  "/images/code-mode-beyond-tool-calls-01-execution.zh.webp": {
+    "width": 1440,
+    "height": 760
+  },
+  "/images/code-mode-beyond-tool-calls-02-history.zh.webp": {
+    "width": 1440,
+    "height": 477
+  },
+  "/images/code-mode-beyond-tool-calls-03-architecture.zh.webp": {
+    "width": 1440,
+    "height": 660
+  },
+  "/images/code-mode-beyond-tool-calls-cover.webp": {
+    "width": 1921,
+    "height": 819
   }
 }

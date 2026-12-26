@@ -29,7 +29,7 @@ MCP 生态不断扩大，Agent 面对的上下文开销也随之增长。这里�
 
 一类发生在任务开始之前。如果把数百甚至数千个工具的名称、描述和 Schema 全部交给模型，很多上下文会消耗在最终根本用不到的工具定义上。工具搜索、按需读取 Schema 等 Progressive Disclosure 机制解决的是这一类问题。
 
-另一类发生在任务执行期间。即便模型只知道三个相关工具，常规的逐跳调用仍可能让它在每一跳接收完整结果，再生成下一次调用的参数。这里有大量冗余字段、日志、ID 和分页游标。这些数据需要被处理，却未必需要被模型理解。
+另一类发生在任务执行期间。即便模型只知道少数几个相关工具，常规的逐跳调用仍可能让它在每一跳接收完整结果，再生成下一次调用的参数。这里有大量冗余字段、日志、ID 和分页游标。这些数据需要被处理，却未必需要被模型理解。
 
 ![图 1：逐次工具调用与 Code Mode 的执行路径对比](/images/code-mode-beyond-tool-calls-01-execution.zh.webp)
 
@@ -66,7 +66,7 @@ return { failed, unconfirmed };
 
 如果 30 个 PR 中有 5 个失败，忽略分页与重试，两种方式在上述工具粒度下仍然需要 1 + 30 + 5 次调用。Code Mode 没有消除任何必要的 GitHub 请求，串行执行甚至可能比并行调用更慢。它减少的是模型的推理往返，以及在运行环境和模型上下文之间搬运的数据。
 
-这不是只有理论推导。[Anthropic 公布的 Programmatic Tool Calling 评测](https://www.anthropic.com/research/advanced-tool-use)中，复杂研究任务的平均 Token 用量从 43,588 降至 27,297，下降约 37%。这是特定模型与评测条件下的结果，不是 MCPHub 的实测数据，也不能外推为所有任务的收益。
+这不是只有理论推导。[Anthropic 公布的 Programmatic Tool Calling（PTC）评测](https://www.anthropic.com/research/advanced-tool-use)中，复杂研究任务的平均 Token 用量从 43,588 降至 27,297，下降约 37%。这是特定模型与评测条件下的结果，不是 MCPHub 的实测数据，也不能外推为所有任务的收益。
 
 **Code Mode 的价值不在于让模型能做更多，而在于让模型不必亲自做完每一步。**
 
@@ -100,9 +100,9 @@ return { failed, unconfirmed };
 
 Cloudflare 随后将这一模式推广到[企业 MCP Server Portals](https://blog.cloudflare.com/enterprise-mcp/)。同年 11 月，Code Mode 进入 MCPHub 的 Smart Routing。
 
-从程序辅助推理到程序化工具调用，共同的方向是让模型不再独自完成全部计算和机械编排。但现在又多了一个问题：这些程序不再只是做算术，而是在访问企业服务、查询真实数据，甚至触发写操作。它们应该在哪里执行，又由谁约束？
+Code Mode 是一种 Agent 工程模式，而不是 MCP 核心协议里的标准方法；执行位置则是另一项架构选择。
 
-Code Mode 是一种 Agent 工程模式，而不是 MCP 核心协议里的标准方法。执行位置是另一项架构选择。
+从程序辅助推理到程序化工具调用，共同的方向是让模型不再独自完成全部计算和机械编排。但现在又多了一个问题：这些程序不再只是做算术，而是在访问企业服务、查询真实数据，甚至触发写操作。它们应该在哪里执行，又由谁约束？
 
 ## 四、当 Code Mode 进入 MCP Gateway
 
